@@ -10,6 +10,10 @@ coverage/
 .env.*
 !.env.example
 
+# TypeScript / Next generados
+*.tsbuildinfo
+next-env.d.ts
+
 # Despliegue y sistema
 .vercel/
 .DS_Store
