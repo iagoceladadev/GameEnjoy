@@ -1,0 +1,121 @@
+{
+  "app": {
+    "name": "Gamenjoy",
+    "tagline": "Tu diario social de videojuegos",
+    "description": "Registra partidas, sincroniza tu biblioteca de Steam, puntúa juegos y comparte reseñas sin spoilers."
+  },
+  "nav": {
+    "home": "Inicio",
+    "search": "Buscar",
+    "profile": "Perfil",
+    "settings": "Ajustes",
+    "login": "Entrar",
+    "logout": "Salir",
+    "language": "Idioma",
+    "primaryNav": "Navegación principal"
+  },
+  "home": {
+    "heroTitle": "Cada partida cuenta una historia",
+    "heroSubtitle": "Organiza tu biblioteca sin duplicados, lleva un diario de playthroughs y comparte tu Top 4 con la comunidad.",
+    "ctaStart": "Crear cuenta gratis",
+    "ctaProfile": "Ir a mi perfil",
+    "pillar1Title": "Sincronización sin fricción",
+    "pillar1Desc": "Importa tu biblioteca y horas de Steam automáticamente o registra tus juegos de consola sin duplicados.",
+    "pillar2Title": "Diario y reseñas con spoilers",
+    "pillar2Desc": "Registra múltiples playthroughs, sesiones diarias, puntuación de 0.5 a 5.0 estrellas y alertas de spoilers.",
+    "pillar3Title": "Identidad y tarjetas",
+    "pillar3Desc": "Destaca tu Top 4 favorito y genera tarjetas listas para compartir en redes sociales.",
+    "attribution": "Datos de catálogo impulsados por"
+  },
+  "auth": {
+    "title": "Accede a Gamenjoy",
+    "subtitle": "Inicia sesión o crea tu cuenta para guardar tu biblioteca y perfil.",
+    "emailLabel": "Correo electrónico",
+    "emailPlaceholder": "tu@correo.com",
+    "passwordLabel": "Contraseña",
+    "passwordPlaceholder": "Mínimo 6 caracteres",
+    "handleLabel": "Nombre de usuario (@handle)",
+    "handlePlaceholder": "jugador_pro",
+    "handleHint": "Solo minúsculas, números y guion bajo (3–24 caracteres).",
+    "signInButton": "Iniciar sesión",
+    "signUpButton": "Crear cuenta",
+    "switchToSignUp": "¿No tienes cuenta? Regístrate",
+    "switchToSignIn": "¿Ya tienes cuenta? Inicia sesión",
+    "checkEmail": "Revisa tu correo para confirmar la cuenta si la verificación está activa.",
+    "invalidInput": "Revisa los datos introducidos.",
+    "supabaseNotConfigured": "Supabase no está configurado todavía en las variables de entorno.",
+    "handleTaken": "Ese nombre de usuario ya está en uso. Prueba con otro.",
+    "emailTaken": "Ya existe una cuenta registrada con ese correo.",
+    "signInError": "No se pudo iniciar sesión. Revisa tus credenciales o inténtalo de nuevo.",
+    "signUpError": "No se pudo crear la cuenta. Revisa los datos e inténtalo de nuevo."
+  },
+  "profile": {
+    "publicTitle": "Perfil público",
+    "editProfile": "Editar perfil",
+    "memberSince": "Miembro desde",
+    "bioEmpty": "Sin biografía todavía.",
+    "top4Title": "Top 4 favoritos",
+    "top4Empty": "Los 4 juegos favoritos se configurarán en la Fase 4.",
+    "notFoundTitle": "Perfil no encontrado",
+    "notFoundDesc": "El usuario solicitado no existe o ha eliminado su cuenta."
+  },
+  "settings": {
+    "title": "Ajustes de cuenta",
+    "subtitle": "Gestiona tu identidad pública, idioma preferido y privacidad.",
+    "displayNameLabel": "Nombre visible",
+    "bioLabel": "Biografía",
+    "localeLabel": "Idioma preferido de la interfaz",
+    "steamIdLabel": "SteamID64 (opcional)",
+    "steamIdHint": "Se usará en la Fase 3 para sincronizar tu biblioteca pública de Steam.",
+    "saveButton": "Guardar cambios",
+    "savedMessage": "Cambios guardados correctamente.",
+    "dangerZoneTitle": "Zona de peligro",
+    "dangerZoneDesc": "Eliminar tu cuenta borrará de forma permanente tu perfil, biblioteca, partidas, reseñas y listas.",
+    "deleteConfirmLabel": "Escribe ELIMINAR para confirmar",
+    "deleteButton": "Eliminar mi cuenta permanentemente",
+    "deleteError": "No se pudo eliminar la cuenta. Inténtalo de nuevo.",
+    "saveError": "No se pudieron guardar los cambios. Inténtalo de nuevo."
+  },
+  "validation": {
+    "displayNameTooLong": "El nombre visible no puede superar los 50 caracteres.",
+    "bioTooLong": "La biografía no puede superar los 280 caracteres.",
+    "invalidSteamId": "El SteamID64 debe tener exactamente 17 dígitos."
+  },
+  "search": {
+    "title": "Buscar juegos",
+    "subtitle": "Busca por título en español (España o Latinoamérica) o en inglés. El catálogo evita duplicados agrupando ediciones bajo la misma obra.",
+    "placeholder": "Ej. The Last of Us, Elden Ring, Hollow Knight...",
+    "button": "Buscar",
+    "igdbUnavailable": "IGDB no está configurado en variables de entorno; mostrando solo resultados en caché local.",
+    "igdbError": "No se pudo consultar IGDB en este momento; mostrando resultados locales.",
+    "emptyPrompt": "Escribe al menos 2 caracteres para buscar en el catálogo.",
+    "noResults": "No se encontraron juegos para esa búsqueda.",
+    "aliasesLabel": "También conocido como",
+    "editionsCount": "ediciones / plataformas",
+    "categoryMain": "Juego base",
+    "categoryRemake": "Remake",
+    "categoryDlc": "DLC / Expansión"
+  },
+  "game": {
+    "backToSearch": "Volver al buscador",
+    "synopsisTitle": "Sinopsis",
+    "synopsisMissing": "Sinopsis no disponible todavía.",
+    "autoTranslatedBadge": "Traducida automáticamente del inglés",
+    "fallbackEnglishBadge": "Sinopsis original en inglés (traducción no disponible)",
+    "aliasesTitle": "Títulos y variantes (ES / Latam / Original)",
+    "editionsTitle": "Ediciones y plataformas disponibles",
+    "noEditions": "Sin ediciones registradas todavía.",
+    "lineageParent": "Basado en / Juego original",
+    "lineageChildren": "Remakes y expansiones vinculadas",
+    "developerLabel": "Estudio",
+    "yearLabel": "Lanzamiento",
+    "unknown": "Desconocido",
+    "notFoundTitle": "Juego no encontrado",
+    "notFoundDesc": "El juego solicitado no existe en el catálogo."
+  },
+  "notFound": {
+    "notFoundTitle": "Página no encontrada",
+    "notFoundDesc": "La página que buscas no existe o ha cambiado de dirección.",
+    "backHome": "Volver al inicio"
+  }
+}

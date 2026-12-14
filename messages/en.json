@@ -1,0 +1,121 @@
+{
+  "app": {
+    "name": "Gamenjoy",
+    "tagline": "Your social video game diary",
+    "description": "Log playthroughs, sync your Steam library, rate games, and share spoiler-safe reviews."
+  },
+  "nav": {
+    "home": "Home",
+    "search": "Search",
+    "profile": "Profile",
+    "settings": "Settings",
+    "login": "Sign in",
+    "logout": "Sign out",
+    "language": "Language",
+    "primaryNav": "Main navigation"
+  },
+  "home": {
+    "heroTitle": "Every playthrough tells a story",
+    "heroSubtitle": "Organize your library without duplicates, keep a playthrough diary, and share your Top 4 with the community.",
+    "ctaStart": "Create free account",
+    "ctaProfile": "Go to my profile",
+    "pillar1Title": "Frictionless sync",
+    "pillar1Desc": "Automatically import your Steam library and playtime, or log console games without duplicates.",
+    "pillar2Title": "Diary & spoiler-safe reviews",
+    "pillar2Desc": "Track multiple playthroughs, daily sessions, 0.5–5.0 star ratings, and interactive spoiler warnings.",
+    "pillar3Title": "Identity & shareable cards",
+    "pillar3Desc": "Showcase your Top 4 favorites and generate shareable cards for social media.",
+    "attribution": "Catalog data powered by"
+  },
+  "auth": {
+    "title": "Welcome to Gamenjoy",
+    "subtitle": "Sign in or create an account to save your library and profile.",
+    "emailLabel": "Email address",
+    "emailPlaceholder": "you@example.com",
+    "passwordLabel": "Password",
+    "passwordPlaceholder": "Minimum 6 characters",
+    "handleLabel": "Username (@handle)",
+    "handlePlaceholder": "pro_player",
+    "handleHint": "Lowercase letters, numbers, and underscores only (3–24 characters).",
+    "signInButton": "Sign in",
+    "signUpButton": "Create account",
+    "switchToSignUp": "Don't have an account? Sign up",
+    "switchToSignIn": "Already have an account? Sign in",
+    "checkEmail": "Check your email to confirm your account if email verification is enabled.",
+    "invalidInput": "Please check the fields and try again.",
+    "supabaseNotConfigured": "Supabase environment variables are not configured yet.",
+    "handleTaken": "That username is already taken. Please choose another one.",
+    "emailTaken": "An account with that email already exists.",
+    "signInError": "Could not sign in. Check your credentials or try again.",
+    "signUpError": "Could not create the account. Check your details and try again."
+  },
+  "profile": {
+    "publicTitle": "Public profile",
+    "editProfile": "Edit profile",
+    "memberSince": "Member since",
+    "bioEmpty": "No bio yet.",
+    "top4Title": "Top 4 favorites",
+    "top4Empty": "Top 4 favorite games will be configurable in Phase 4.",
+    "notFoundTitle": "Profile not found",
+    "notFoundDesc": "The requested user does not exist or has deleted their account."
+  },
+  "settings": {
+    "title": "Account settings",
+    "subtitle": "Manage your public identity, preferred language, and privacy.",
+    "displayNameLabel": "Display name",
+    "bioLabel": "Bio",
+    "localeLabel": "Preferred interface language",
+    "steamIdLabel": "SteamID64 (optional)",
+    "steamIdHint": "Will be used in Phase 3 to sync your public Steam library.",
+    "saveButton": "Save changes",
+    "savedMessage": "Changes saved successfully.",
+    "dangerZoneTitle": "Danger zone",
+    "dangerZoneDesc": "Deleting your account permanently removes your profile, library, playthroughs, reviews, and lists.",
+    "deleteConfirmLabel": "Type DELETE to confirm",
+    "deleteButton": "Permanently delete my account",
+    "deleteError": "Could not delete account. Please try again.",
+    "saveError": "Could not save changes. Please try again."
+  },
+  "validation": {
+    "displayNameTooLong": "Display name must be at most 50 characters.",
+    "bioTooLong": "Bio must be at most 280 characters.",
+    "invalidSteamId": "SteamID64 must be exactly 17 digits."
+  },
+  "search": {
+    "title": "Search games",
+    "subtitle": "Search by Spanish (Spain/Latam) or English title. The catalog avoids duplicates by grouping editions under a single canonical work.",
+    "placeholder": "E.g. The Last of Us, Elden Ring, Hollow Knight...",
+    "button": "Search",
+    "igdbUnavailable": "IGDB is not configured in environment variables; showing local cached results only.",
+    "igdbError": "Could not reach IGDB right now; showing local results.",
+    "emptyPrompt": "Type at least 2 characters to search the catalog.",
+    "noResults": "No games found for that query.",
+    "aliasesLabel": "Also known as",
+    "editionsCount": "editions / platforms",
+    "categoryMain": "Main game",
+    "categoryRemake": "Remake",
+    "categoryDlc": "DLC / Expansion"
+  },
+  "game": {
+    "backToSearch": "Back to search",
+    "synopsisTitle": "Synopsis",
+    "synopsisMissing": "Synopsis not available yet.",
+    "autoTranslatedBadge": "Auto-translated from English",
+    "fallbackEnglishBadge": "Original English synopsis (translation unavailable)",
+    "aliasesTitle": "Titles & regional aliases (ES / Latam / Original)",
+    "editionsTitle": "Available editions & platforms",
+    "noEditions": "No editions registered yet.",
+    "lineageParent": "Based on / Original game",
+    "lineageChildren": "Linked remakes & expansions",
+    "developerLabel": "Developer",
+    "yearLabel": "Release",
+    "unknown": "Unknown",
+    "notFoundTitle": "Game not found",
+    "notFoundDesc": "The requested game does not exist in the catalog."
+  },
+  "notFound": {
+    "notFoundTitle": "Page not found",
+    "notFoundDesc": "The page you are looking for does not exist or has moved.",
+    "backHome": "Back to home"
+  }
+}
