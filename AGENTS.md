@@ -15,8 +15,8 @@ Los documentos de planteamiento se alojan en `Planteamiento/` y el registro acum
 | 3 | Roles y justificación | `Planteamiento/03-roles.md` | Completado |
 | 4 | Pausa: Auditoría cruzada de roles | `Planteamiento/04-auditoria.md` | Completado (Favorable) |
 | 5 | Activación de roles | `Planteamiento/05-asignacion-roles.md` | Completado |
-| **6** | **Plan de solución (aprobación humana)** | `Planteamiento/06-plan.md` | **Pendiente de aprobación humana** |
-| 7 | Implementación incremental y verificación | `Planteamiento/07-verificacion.md` | Pendiente |
+| 6 | Plan de solución (aprobación humana) | `Planteamiento/06-plan.md` | Aprobado (Fase 1 autorizada) |
+| **7** | **Implementación incremental y verificación** | `Planteamiento/07-verificacion.md` | **En curso (Fase 1)** |
 | 8 | Pausa: Retrospectiva | `Planteamiento/08-retrospectiva.md` | Pendiente |
 
 ### Reglas de avance entre pasos

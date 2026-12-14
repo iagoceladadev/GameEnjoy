@@ -1,6 +1,6 @@
 # Paso 6: Plan de Solución (Gamenjoy MVP)
 
-> **Estado:** Pendiente de aprobación humana explícita (*Human-in-the-Loop*). Ninguna implementación de código comenzará hasta que el usuario apruebe este plan.  
+> **Estado:** Aprobado para ejecución incremental por fases. **Fase 1 aprobada** el 2026-12-14; fases 2–5 pendientes de autorización hasta nueva orden.  
 > **Nivel de solución:** Intermedio (solicitante principiante, presupuesto ~0 €, stack cerrado en `02-analisis.md`).
 
 ---
@@ -58,7 +58,9 @@ Gamenjoy/
 ├── package.json
 ├── supabase/
 │   └── migrations/
-│       └── 0001_initial_schema.sql  # Tablas, índices GIN/pg_trgm y políticas RLS
+│       ├── 0001_initial_schema.sql      # Tablas, índices GIN/pg_trgm y políticas RLS
+│       ├── 0002_phase1_hardening.sql    # Constraints de perfil, vista pública y búsqueda por idioma
+│       └── 0003_storage_avatars.sql     # Bucket de avatares y políticas RLS en Storage
 ├── messages/
 │   ├── es.json                      # Diccionario UI en español
 │   └── en.json                      # Diccionario UI en inglés
@@ -167,17 +169,49 @@ sequenceDiagram
 
 ---
 
-## 4. Tareas Ordenadas por Dependencia
+## 4. Plan de Ejecución por Fases (Ordenado por Dependencia)
 
-Cada bloque se implementará y validará de forma incremental en el **Paso 7**:
+El desarrollo del Paso 7 se divide en **5 fases incrementales**. Cada fase entrega un incremento funcional verificable antes de pasar a la siguiente:
 
-1. **Bloque 1 — Cimientos del Proyecto y Configuración Segura:** Inicializar Next.js + TypeScript + Tailwind, configurar `.env.example`, clientes Supabase, diccionarios i18n (`es.json` / `en.json`), `app/manifest.ts` (PWA) e iconos.
-2. **Bloque 2 — Esquema Relacional y RLS en Supabase:** Crear y verificar `0001_initial_schema.sql` (tablas, restricciones `UNIQUE`, `CHECK` de puntuaciones, índices GIN/`pg_trgm`, políticas RLS y cascada de borrado de cuenta).
-3. **Bloque 3 — Autenticación, Perfil Público, Top 4 y Eliminación de Cuenta:** Registro/inicio de sesión con Supabase Auth, creación automática de `profiles`, edición de `@handle`/Top 4 y flujo de eliminación de cuenta (`/api/account`).
-4. **Bloque 4 — Catálogo Canónico, IGDB v4, Búsqueda España/Latam y Traducción Cacheada:** Adaptadores IGDB + `TranslationProvider`, conciliación Obra/Edición, buscador tolerante a alias ES/Latam/EN y ficha de juego con atribución a `IGDB.com`.
-5. **Bloque 5 — Biblioteca, Sincronización Steam, Importación Asistida PSN/Xbox y Diario:** Flujo `/api/sync/steam` con comprobación de perfil público, importación asistida/manual sin duplicados, múltiples *playthroughs* y sesiones diarias.
-6. **Bloque 6 — Social, Reseñas con Spoilers, Listas y Tarjetas Compartibles (`next/og`):** Puntuación `0.5`–`5.0`, reseñas con ocultación interactiva de spoilers, listas, seguir/seguidores, *feed* y endpoints `next/og` (reseña individual y Top 4).
-7. **Bloque 7 — Validación Integral y Cierre:** Ejecución de la lista de pruebas confirmada por el usuario, validadores formales y registro de evidencias en `Planteamiento/07-verificacion.md`.
+```mermaid
+flowchart LR
+    F1["Fase 1: Cimientos, BD y Auth"] --> F2["Fase 2: Catálogo IGDB, Búsqueda y Traducción"]
+    F2 --> F3["Fase 3: Biblioteca, Steam Sync y Diario"]
+    F3 --> F4["Fase 4: Social, Spoilers y Tarjetas OG"]
+    F4 --> F5["Fase 5: QA Adversarial y Cierre MVP"]
+```
+
+### Fase 1: Cimientos, Esquema de Datos y Autenticación
+- **Objetivo:** Dejar lista la base del proyecto, la estructura relacional en Supabase con RLS, la internacionalización ES/EN, la PWA y el ciclo completo de cuenta de usuario.
+- **Bloques:**
+  1. **Cimientos del proyecto y configuración segura:** Inicializar Next.js + TypeScript + Tailwind, `.env.example`, clientes Supabase, diccionarios i18n (`es.json` / `en.json`), `app/manifest.ts` (PWA) e iconos. *(Roles 2 y 3)*
+  2. **Esquema relacional y RLS en Supabase:** Migración `0001_initial_schema.sql` con Obra vs. Edición, localizaciones, biblioteca sin duplicados, *playthroughs*/sesiones, reseñas, Top 4, listas, `follows`, índices GIN/`pg_trgm` y políticas RLS. *(Rol 1)*
+  3. **Autenticación, perfil básico y eliminación de cuenta:** Registro/login con Supabase Auth, creación automática de `profiles`, edición de `@handle`/idioma y flujo de borrado de cuenta (`/api/account`, `RNF-05`). *(Roles 1 y 3)*
+- **Hito verificable:** La app arranca en local en ES/EN con manifiesto PWA válido; un usuario puede registrarse, editar su perfil y eliminar su cuenta con integridad en BD.
+
+### Fase 2: Catálogo Canónico, Búsqueda Bilingüe y Traducción Cacheada
+- **Objetivo:** Disponer del catálogo sin duplicados conectado a IGDB v4, búsqueda tolerante a variantes España/Latam/EN y sinopsis en español cacheadas.
+- **Bloques:**
+  4. **Catálogo, IGDB v4, búsqueda y traducción:** Adaptadores servidor IGDB v4 (OAuth2 Twitch) y `TranslationProvider` (DeepL Free/Developer con caché en `game_localizations` y *fallback* a inglés), motor de conciliación Obra/Edición, buscador unificado y ficha de juego con atribución visible a `IGDB.com`. *(Roles 1, 2 y 3)*
+- **Hito verificable:** Buscar un título en español (España/Latam) o inglés muestra una única ficha canónica con sus ediciones/plataformas y sinopsis traducida y cacheada en PostgreSQL.
+
+### Fase 3: Biblioteca Personal, Sincronización Steam y Diario de Juego
+- **Objetivo:** Permitir importar bibliotecas sin duplicados y registrar el progreso diario de partidas.
+- **Bloques:**
+  5. **Biblioteca, Steam Sync, PSN/Xbox asistido y diario:** Endpoint `/api/sync/steam` (validación previa de perfil público con `GetPlayerSummaries` + `GetOwnedGames` por lotes), importación asistida/manual de PSN/Xbox sin duplicar `user_games`, y registro de múltiples *playthroughs* y sesiones diarias. *(Roles 2 y 3)*
+- **Hito verificable:** Sincronizar Steam o registrar manualmente el mismo juego actualiza/vincula la entrada sin duplicarla, y permite gestionar ≥ 2 *playthroughs* y sesiones independientes.
+
+### Fase 4: Capa Social, Reseñas con Spoilers y Tarjetas Compartibles
+- **Objetivo:** Completar la identidad social tipo Letterboxd y la viralidad mediante imágenes compartibles.
+- **Bloques:**
+  6. **Reseñas, listas, Top 4, seguimiento y tarjetas `next/og`:** Puntuación `0.5`–`5.0` en pasos de `0.5`, reseñas con alerta interactiva de spoilers, listas personalizadas, configuración de Top 4, `follows` + *feed* de actividad, y endpoints `/api/og/review/[id]` y `/api/og/top4/[handle]`. *(Roles 1 y 3)*
+- **Hito verificable:** Flujo social completo operativo en móvil/escritorio y generación dinámica de ambas tarjetas PNG compartibles.
+
+### Fase 5: Validación Integral, Pruebas Adversariales y Cierre del MVP
+- **Objetivo:** Verificar formalmente todos los criterios de aceptación, invariantes y seguridad antes de cerrar el MVP.
+- **Bloques:**
+  7. **Ejecución de QA y cierre:** Ejecución de la lista de 28 pruebas confirmada por el usuario (Sección 6), validadores formales (`tsc --noEmit`, `eslint`, manifiesto PWA/HTML), inspección de *bundle* cliente sin secretos y registro de evidencias en `Planteamiento/07-verificacion.md`. *(Rol 4)*
+- **Hito verificable:** Reporte en `Planteamiento/07-verificacion.md` con todos los criterios de aceptación aprobados, habilitando el **Paso 8 (Retrospectiva)**.
 
 ---
 
@@ -284,7 +318,7 @@ El MVP se considerará terminado cuando se verifique con evidencia en `07-verifi
 
 ## 8. Punto de Control: Aprobación Humana (*Human-in-the-Loop*)
 
-- [ ] **Plan aprobado por el usuario:** _______________________ (Fecha / Confirmación en chat)
-- [ ] **Lista de pruebas (Sección 6) confirmada por el usuario:** _______________________
+- [x] **Plan aprobado por el usuario:** Aprobada la **Fase 1** (`2026-12-14`) y la **Fase 2** (`2026-12-14`, confirmación en chat: *"fase 2"*). Fases 3–5 pendientes de ejecución hasta nueva orden.
+- [x] **Lista de pruebas (Sección 6) confirmada por el usuario:** Confirmada (`2026-12-14`).
 
-> **Nota:** En cuanto apruebes este plan (y la lista de pruebas propuesta), pasaré al **Paso 7** empezando por el **Bloque 1** (inicialización del proyecto Next.js + configuración base).
+> **Nota:** La Fase 1 fue aprobada y ejecutada; las evidencias y desviaciones están registradas en `Planteamiento/07-verificacion.md`. Las fases 2–5 requieren autorización explícita antes de continuar.
