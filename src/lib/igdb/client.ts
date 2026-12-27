@@ -196,30 +196,78 @@ export function mapIgdbGameToCanonical(raw: IgdbRawGame): CanonicalGameInput {
   };
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function parseRetryAfterMs(headerValue: string | null, attempt: number): number {
+  const defaultDelay = Math.min(250 * 2 ** attempt, 2000);
+  if (!headerValue) return defaultDelay;
+
+  const seconds = Number(headerValue);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.min(Math.max(Math.round(seconds * 1000), 100), 2000);
+  }
+  return defaultDelay;
+}
+
+function sanitizeApicalypseSearch(query: string): string {
+  return query
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/;/g, " ")
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"')
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 async function queryIgdbGames(apicalypseBody: string): Promise<IgdbRawGame[]> {
+  if (typeof window !== "undefined") {
+    throw new Error("IGDB client can only run on the server.");
+  }
+
   const clientId = process.env.TWITCH_CLIENT_ID?.trim();
   if (!clientId) {
     throw new Error("TWITCH_CLIENT_ID is not configured.");
   }
 
-  const token = await getTwitchAccessToken();
-  const response = await fetch("https://api.igdb.com/v4/games", {
-    method: "POST",
-    headers: {
-      "Client-ID": clientId,
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "text/plain",
-    },
-    body: apicalypseBody,
-    signal: AbortSignal.timeout(8000),
-    cache: "no-store",
-  });
+  const maxAttempts = 3;
+  let tokenRefreshed = false;
 
-  if (!response.ok) {
-    throw new Error(`IGDB /games failed with status ${response.status}`);
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const token = await getTwitchAccessToken();
+    const response = await fetch("https://api.igdb.com/v4/games", {
+      method: "POST",
+      headers: {
+        "Client-ID": clientId,
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "text/plain",
+      },
+      body: apicalypseBody,
+      signal: AbortSignal.timeout(8000),
+      cache: "no-store",
+    });
+
+    if (response.status === 401 && !tokenRefreshed) {
+      cachedToken = null;
+      tokenRefreshed = true;
+      continue;
+    }
+
+    if (response.status === 429 && attempt < maxAttempts - 1) {
+      const waitMs = parseRetryAfterMs(response.headers.get("retry-after"), attempt);
+      await sleep(waitMs);
+      continue;
+    }
+
+    if (!response.ok) {
+      throw new Error(`IGDB /games failed with status ${response.status}`);
+    }
+
+    return (await response.json()) as IgdbRawGame[];
   }
 
-  return (await response.json()) as IgdbRawGame[];
+  throw new Error("IGDB /games failed after retry attempts");
 }
 
 const GAME_FIELDS =
@@ -229,7 +277,7 @@ export async function searchIgdbGames(
   query: string,
   limit = 10
 ): Promise<CanonicalGameInput[]> {
-  const sanitized = query.replace(/"/g, '\\"').trim();
+  const sanitized = sanitizeApicalypseSearch(query);
   if (sanitized.length < 2) return [];
 
   const body = `${GAME_FIELDS} search "${sanitized}"; limit ${Math.min(Math.max(limit, 1), 20)};`;

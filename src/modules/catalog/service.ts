@@ -76,26 +76,44 @@ function pickDisplayTitle(
   };
 }
 
-export async function upsertCanonicalGame(
-  admin: SupabaseClient,
-  input: CanonicalGameInput
-): Promise<string | null> {
-  let parentGameId: string | null = null;
-  if (input.parentIgdbId) {
-    const { data: parentRow } = await admin
-      .from("games")
-      .select("id")
-      .eq("igdb_id", input.parentIgdbId)
-      .maybeSingle();
-    parentGameId = parentRow?.id ?? null;
-  }
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, "\\$&");
+}
 
+function mergeAliases(
+  existing: string[] | null | undefined,
+  incoming: string[],
+  titleToExclude: string
+): string[] {
+  const excluded = titleToExclude.toLowerCase();
+  const merged = new Set<string>();
+  for (const alias of existing ?? []) {
+    const clean = alias?.trim();
+    if (clean && clean.toLowerCase() !== excluded) {
+      merged.add(clean);
+    }
+  }
+  for (const alias of incoming) {
+    const clean = alias?.trim();
+    if (clean && clean.toLowerCase() !== excluded) {
+      merged.add(clean);
+    }
+  }
+  return Array.from(merged);
+}
+
+async function upsertGameRow(
+  admin: SupabaseClient,
+  input: CanonicalGameInput,
+  parentGameId: string | null,
+  slug: string
+): Promise<{ id: string | null; code?: string }> {
   const { data: gameRow, error: gameError } = await admin
     .from("games")
     .upsert(
       {
         igdb_id: input.igdbId,
-        slug: input.slug,
+        slug,
         canonical_title: input.canonicalTitle,
         category: input.category,
         parent_game_id: parentGameId,
@@ -109,42 +127,86 @@ export async function upsertCanonicalGame(
     .single();
 
   if (gameError || !gameRow) {
+    return { id: null, code: gameError?.code };
+  }
+
+  return { id: gameRow.id as string };
+}
+
+export async function upsertCanonicalGame(
+  admin: SupabaseClient,
+  input: CanonicalGameInput
+): Promise<string | null> {
+  let parentGameId: string | null = null;
+  if (input.parentIgdbId) {
+    const { data: parentRow, error: parentError } = await admin
+      .from("games")
+      .select("id")
+      .eq("igdb_id", input.parentIgdbId)
+      .maybeSingle();
+    if (parentError) {
+      console.error("[catalog] Error buscando juego padre:", parentError.message);
+    }
+    parentGameId = (parentRow?.id as string | undefined) ?? null;
+  }
+
+  let upsertResult = await upsertGameRow(admin, input, parentGameId, input.slug);
+  if (!upsertResult.id && upsertResult.code === "23505") {
+    const fallbackSlug = `${input.slug}-${input.igdbId}`;
+    upsertResult = await upsertGameRow(admin, input, parentGameId, fallbackSlug);
+  }
+
+  if (!upsertResult.id) {
+    console.error("[catalog] Error haciendo upsert en games:", upsertResult.code);
     return null;
   }
 
-  const gameId = gameRow.id as string;
+  const gameId = upsertResult.id;
 
-  await admin.from("game_localizations").upsert(
+  const { data: existingEn } = await admin
+    .from("game_localizations")
+    .select("aliases, synopsis")
+    .eq("game_id", gameId)
+    .eq("locale", "en")
+    .maybeSingle();
+
+  const enAliases = mergeAliases(
+    existingEn?.aliases as string[] | null | undefined,
+    input.spanishTitles.aliases,
+    input.canonicalTitle
+  );
+
+  const { error: enLocError } = await admin.from("game_localizations").upsert(
     {
       game_id: gameId,
       locale: "en",
       localized_title: input.canonicalTitle,
-      aliases: input.spanishTitles.aliases,
-      synopsis: input.englishSynopsis,
+      aliases: enAliases,
+      synopsis: input.englishSynopsis ?? (existingEn?.synopsis as string | null) ?? null,
       is_auto_translated: false,
     },
     { onConflict: "game_id,locale" }
   );
+  if (enLocError) {
+    console.error("[catalog] Error en game_localizations (en):", enLocError.message);
+  }
 
   const esTitle = input.spanishTitles.esES ?? input.canonicalTitle;
-  const esAliases = Array.from(
-    new Set(
-      [
-        input.spanishTitles.es419,
-        ...input.spanishTitles.aliases,
-      ].filter((v): v is string => Boolean(v && v !== esTitle))
-    )
-  );
+  const incomingEsAliases = [
+    input.spanishTitles.es419,
+    ...input.spanishTitles.aliases,
+  ].filter((v): v is string => Boolean(v));
 
   const { data: existingEs } = await admin
     .from("game_localizations")
-    .select("id, synopsis")
+    .select("id, localized_title, aliases, synopsis, is_auto_translated")
     .eq("game_id", gameId)
     .eq("locale", "es-ES")
     .maybeSingle();
 
   if (!existingEs) {
-    await admin.from("game_localizations").insert({
+    const esAliases = mergeAliases([], incomingEsAliases, esTitle);
+    const { error: esInsertError } = await admin.from("game_localizations").insert({
       game_id: gameId,
       locale: "es-ES",
       localized_title: esTitle,
@@ -152,11 +214,27 @@ export async function upsertCanonicalGame(
       synopsis: null,
       is_auto_translated: false,
     });
+    if (esInsertError) {
+      console.error("[catalog] Error insertando game_localizations (es-ES):", esInsertError.message);
+    }
+  } else {
+    const currentTitle = (existingEs.localized_title as string) || esTitle;
+    const currentAliases = (existingEs.aliases as string[] | null) ?? [];
+    const mergedAliases = mergeAliases(currentAliases, incomingEsAliases, currentTitle);
+    if (mergedAliases.length !== currentAliases.length) {
+      const { error: esUpdateError } = await admin
+        .from("game_localizations")
+        .update({ aliases: mergedAliases })
+        .eq("id", existingEs.id);
+      if (esUpdateError) {
+        console.error("[catalog] Error actualizando alias (es-ES):", esUpdateError.message);
+      }
+    }
   }
 
   for (const edition of input.editions) {
     if (edition.externalStoreId) {
-      await admin.from("game_editions").upsert(
+      const { error: edError } = await admin.from("game_editions").upsert(
         {
           game_id: gameId,
           platform: edition.platform,
@@ -165,6 +243,9 @@ export async function upsertCanonicalGame(
         },
         { onConflict: "platform,external_store_id" }
       );
+      if (edError) {
+        console.error("[catalog] Error haciendo upsert en game_editions:", edError.message);
+      }
     } else {
       const { data: existingEdition } = await admin
         .from("game_editions")
@@ -175,12 +256,15 @@ export async function upsertCanonicalGame(
         .maybeSingle();
 
       if (!existingEdition) {
-        await admin.from("game_editions").insert({
+        const { error: edInsertError } = await admin.from("game_editions").insert({
           game_id: gameId,
           platform: edition.platform,
           edition_name: edition.editionName,
           external_store_id: null,
         });
+        if (edInsertError) {
+          console.error("[catalog] Error insertando game_editions:", edInsertError.message);
+        }
       }
     }
   }
@@ -188,43 +272,22 @@ export async function upsertCanonicalGame(
   return gameId;
 }
 
-async function queryLocalCatalog(
-  supabase: SupabaseClient,
-  query: string,
-  locale: Locale
-): Promise<CatalogSearchItem[]> {
-  const clean = query.trim();
-  if (clean.length < 2) return [];
+const GAME_SELECT_FIELDS =
+  "id, igdb_id, slug, canonical_title, category, parent_game_id, cover_url, release_year, developer, game_localizations(locale, localized_title, aliases, synopsis, is_auto_translated), game_editions(id, platform, edition_name, external_store_id)";
 
-  const { data: locMatches } = await supabase
-    .from("game_localizations")
-    .select("game_id")
-    .or(`localized_title.ilike.%${clean}%,aliases.cs.{${clean}}`)
-    .limit(20);
+function mapDbRowsToSearchItems(
+  rows: DbGameRow[],
+  locale: Locale,
+  orderedIds?: string[]
+): CatalogSearchItem[] {
+  const rankMap = new Map<string, number>();
+  orderedIds?.forEach((id, idx) => rankMap.set(id, idx));
 
-  const matchedIds = Array.from(
-    new Set((locMatches ?? []).map((row) => row.game_id as string))
-  );
+  const sorted = orderedIds
+    ? [...rows].sort((a, b) => (rankMap.get(a.id) ?? 999) - (rankMap.get(b.id) ?? 999))
+    : rows;
 
-  let gamesQuery = supabase
-    .from("games")
-    .select(
-      "id, igdb_id, slug, canonical_title, category, parent_game_id, cover_url, release_year, developer, game_localizations(locale, localized_title, aliases, synopsis, is_auto_translated), game_editions(id, platform, edition_name, external_store_id)"
-    )
-    .limit(20);
-
-  if (matchedIds.length > 0) {
-    gamesQuery = gamesQuery.or(
-      `id.in.(${matchedIds.join(",")}),canonical_title.ilike.%${clean}%`
-    );
-  } else {
-    gamesQuery = gamesQuery.ilike("canonical_title", `%${clean}%`);
-  }
-
-  const { data: rows } = await gamesQuery;
-  const typedRows = (rows ?? []) as unknown as DbGameRow[];
-
-  return typedRows.map((row) => {
+  return sorted.map((row) => {
     const { displayTitle, aliases } = pickDisplayTitle(
       row.canonical_title,
       row.game_localizations ?? [],
@@ -242,6 +305,94 @@ async function queryLocalCatalog(
       editionsCount: row.game_editions?.length ?? 0,
     };
   });
+}
+
+async function queryLocalCatalog(
+  supabase: SupabaseClient,
+  query: string,
+  locale: Locale
+): Promise<CatalogSearchItem[]> {
+  const clean = query.trim();
+  if (clean.length < 2) return [];
+
+  // 1) Ruta preferida: RPC SQL parametrizada (FTS spanish/english + pg_trgm en títulos y alias).
+  const { data: rpcRows, error: rpcError } = await supabase.rpc(
+    "search_games_catalog",
+    {
+      search_query: clean,
+      max_results: 20,
+    }
+  );
+
+  if (!rpcError && Array.isArray(rpcRows)) {
+    const orderedIds = rpcRows
+      .map((row) => (row as { game_id?: string }).game_id)
+      .filter((id): id is string => Boolean(id));
+
+    if (orderedIds.length === 0) return [];
+
+    const { data: gamesRows, error: gamesError } = await supabase
+      .from("games")
+      .select(GAME_SELECT_FIELDS)
+      .in("id", orderedIds);
+
+    if (gamesError) {
+      console.error("[catalog] Error cargando resultados RPC:", gamesError.message);
+      return [];
+    }
+
+    return mapDbRowsToSearchItems(
+      (gamesRows ?? []) as unknown as DbGameRow[],
+      locale,
+      orderedIds
+    );
+  }
+
+  // 2) Fallback seguro sin concatenar filtros .or(...) de PostgREST (si la migración 0004 aún no se aplicó).
+  if (rpcError) {
+    console.warn("[catalog] RPC search_games_catalog no disponible, usando fallback seguro:", rpcError.code);
+  }
+
+  const pattern = `%${escapeLikePattern(clean)}%`;
+  const [{ data: locMatches }, { data: canonicalMatches }] = await Promise.all([
+    supabase
+      .from("game_localizations")
+      .select("game_id")
+      .ilike("localized_title", pattern)
+      .limit(20),
+    supabase
+      .from("games")
+      .select("id")
+      .ilike("canonical_title", pattern)
+      .limit(20),
+  ]);
+
+  const idSet = new Set<string>();
+  for (const row of locMatches ?? []) {
+    if (row.game_id) idSet.add(row.game_id as string);
+  }
+  for (const row of canonicalMatches ?? []) {
+    if (row.id) idSet.add(row.id as string);
+  }
+
+  const matchedIds = Array.from(idSet).slice(0, 20);
+  if (matchedIds.length === 0) return [];
+
+  const { data: rows, error: fallbackError } = await supabase
+    .from("games")
+    .select(GAME_SELECT_FIELDS)
+    .in("id", matchedIds);
+
+  if (fallbackError) {
+    console.error("[catalog] Error en fallback local:", fallbackError.message);
+    return [];
+  }
+
+  return mapDbRowsToSearchItems(
+    (rows ?? []) as unknown as DbGameRow[],
+    locale,
+    matchedIds
+  );
 }
 
 export async function searchCatalog(
@@ -274,12 +425,38 @@ export async function searchCatalog(
 
   try {
     const igdbGames = await searchIgdbGames(clean, 10);
-    for (const game of igdbGames) {
-      await upsertCanonicalGame(admin, game);
+    // Insertar juegos base/remakes antes de DLCs para resolver parent_game_id dentro del mismo lote.
+    const orderedGames = [...igdbGames].sort((a, b) => {
+      const rank = (cat: GameCategory) => (cat === "main" ? 0 : cat === "remake" ? 1 : 2);
+      return rank(a.category) - rank(b.category);
+    });
+
+    const igdbToUuid = new Map<number, string>();
+    for (const game of orderedGames) {
+      const savedId = await upsertCanonicalGame(admin, game);
+      if (savedId) {
+        igdbToUuid.set(game.igdbId, savedId);
+      }
     }
+
+    // Segunda pasada de linaje por si el padre no estaba al insertar el hijo.
+    for (const game of orderedGames) {
+      if (!game.parentIgdbId) continue;
+      const childUuid = igdbToUuid.get(game.igdbId);
+      const parentUuid = igdbToUuid.get(game.parentIgdbId);
+      if (childUuid && parentUuid) {
+        await admin
+          .from("games")
+          .update({ parent_game_id: parentUuid })
+          .eq("id", childUuid)
+          .is("parent_game_id", null);
+      }
+    }
+
     const refreshedItems = await queryLocalCatalog(supabase, clean, locale);
     return { items: refreshedItems, igdbStatus: "ok" };
-  } catch {
+  } catch (err) {
+    console.error("[catalog] Error consultando IGDB:", err);
     return { items: localItems, igdbStatus: "error" };
   }
 }
@@ -293,9 +470,7 @@ export async function getGameDetailBySlug(
 
   const { data: row } = await supabase
     .from("games")
-    .select(
-      "id, igdb_id, slug, canonical_title, category, parent_game_id, cover_url, release_year, developer, game_localizations(locale, localized_title, aliases, synopsis, is_auto_translated), game_editions(id, platform, edition_name, external_store_id)"
-    )
+    .select(GAME_SELECT_FIELDS)
     .eq("slug", slug)
     .maybeSingle();
 
@@ -317,7 +492,7 @@ export async function getGameDetailBySlug(
   if (locale === "en") {
     if (enLoc?.synopsis) {
       synopsis = enLoc.synopsis;
-      synopsisStatus = "spanish";
+      synopsisStatus = "english";
     }
   } else {
     if (esLoc?.synopsis) {
@@ -330,7 +505,7 @@ export async function getGameDetailBySlug(
           enLoc.synopsis
         );
         if (result.translated && result.text) {
-          await admin
+          const { error: cacheError } = await admin
             .from("game_localizations")
             .upsert(
               {
@@ -343,6 +518,9 @@ export async function getGameDetailBySlug(
               },
               { onConflict: "game_id,locale" }
             );
+          if (cacheError) {
+            console.error("[catalog] Error cacheando traducción es-ES:", cacheError.message);
+          }
           synopsis = result.text;
           synopsisStatus = "auto_translated";
         } else {

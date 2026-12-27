@@ -42,7 +42,12 @@ export interface GameDetailView {
   releaseYear: number | null;
   developer: string | null;
   synopsis: string | null;
-  synopsisStatus: "spanish" | "auto_translated" | "english_fallback" | "missing";
+  synopsisStatus:
+    | "spanish"
+    | "english"
+    | "auto_translated"
+    | "english_fallback"
+    | "missing";
   editions: GameEditionView[];
   parentGame: GameLineageRef | null;
   childGames: GameLineageRef[];
