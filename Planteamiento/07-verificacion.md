@@ -1,7 +1,7 @@
 # Paso 7: Implementación y Verificación
 
-> **Estado actual:** **Fase 1 implementada y verificada en local (build + smoke tests)**; verificación E2E con un proyecto Supabase real configurado disponible queda **pendiente**. Fases 2–5 no iniciadas.
-> **Fecha de registro:** 2026-12-14
+> **Estado actual:** **Fase 1 implementada y verificada en local**; **Fase 2 implementada, endurecida y verificada en local (`typecheck`, `lint`, `build` y escaneo de bundle cliente ✅)**; verificación E2E contra Supabase/IGDB/DeepL reales queda **pendiente** (sin `.env.local` ni credenciales). Fases 3–5 no iniciadas (pendientes de autorización explícita).
+> **Fecha de actualización:** 2026-12-27
 > **Plan de referencia:** `Planteamiento/06-plan.md` (Sección 4, Fases incrementales; Sección 6, lista de 28 pruebas confirmada para la Fase 5).
 
 ---
@@ -100,6 +100,48 @@
 
 - **Fase 1:** implementada y verificada en local; E2E con Supabase real pendiente.
 - **Fases 2–5:** no forman parte de esta verificación de Fase 1; requieren autorización explícita del usuario.
+
+---
+
+## 9. Alcance ejecutado y endurecido: Fase 2 (Catálogo IGDB, Búsqueda y Traducción)
+
+### Estado del código (Bloque 4)
+- [x] Adaptador servidor **IGDB API v4** (`src/lib/igdb/client.ts` y `types.ts`) con OAuth2 Twitch cacheado en servidor.
+- [x] Adaptador servidor **`TranslationProvider` (DeepL)** (`src/lib/translate/deepl.ts` y `types.ts`) con *fallback* limpio a inglés sin contaminar caché.
+- [x] Servicio de catálogo canónico (`src/modules/catalog/service.ts` y `types.ts`): conciliación Obra/Edición, alias ES/Latam/EN y linaje *parent/child*.
+- [x] Vistas bilingües de **Buscador** (`src/app/[locale]/search/page.tsx`) y **Ficha canónica** (`src/app/[locale]/games/[slug]/page.tsx`).
+- [x] Migración SQL **`supabase/migrations/0004_catalog_search_rpc.sql`**: función RPC `search_games_catalog(search_query, max_results)` que aprovecha FTS (`search_vector`) y `pg_trgm` sobre títulos y alias.
+
+### Endurecimientos aplicados en esta pasada (2026-12-27)
+1. **Resiliencia y sanitización IGDB (`src/lib/igdb/client.ts`):**
+   - Renovación automática de token OAuth2 ante `401` (un reintento) y *backoff*/reintento acotado ante `429` respetando `Retry-After` (máx. 2000 ms).
+   - Sanitización de consultas Apicalypse (`\`, `"`, `;` y caracteres de control) y guarda explícita de ejecución solo en servidor.
+2. **Seguridad y precisión en búsqueda local (`supabase/migrations/0004_catalog_search_rpc.sql` + `src/modules/catalog/service.ts`):**
+   - Eliminada la concatenación de entrada de usuario en filtros PostgREST `.or(...)` (susceptible a romper sintaxis con `,`, `(`, `)`, `{`, `}`).
+   - Añadida RPC parametrizada `search_games_catalog` con `security invoker` (FTS + `pg_trgm`) y *fallback* seguro con `.ilike` escapado (`escapeLikePattern`) si `0004` aún no se aplicó.
+3. **Integridad del catálogo y linaje (`src/modules/catalog/service.ts` + `types.ts`):**
+   - Inserción ordenada de lotes IGDB (`main`/`remake` antes que `dlc`) y segunda pasada para enlazar `parent_game_id`.
+   - Manejo de conflicto `23505` en `slug` añadiendo sufijo `-${igdbId}` y fusión de alias `es-ES` sin sobrescribir `localized_title` ni `synopsis`.
+   - Comprobación y registro en servidor (`console.error`) de errores en `games`, `game_localizations`, `game_editions` e IGDB.
+   - Nuevo valor `synopsisStatus: "english"` cuando `locale === "en"` (antes devolvía `"spanish"` por error).
+
+### Verificaciones ejecutadas y bloqueos (2026-12-27)
+
+| Comprobación | Comando / método | Resultado |
+| :--- | :--- | :--- |
+| Node.js / npm | `node -v` / `npm.cmd -v` | ✅ Node.js `v26.15.1` LTS y npm `11.21.3` instalados |
+| Dependencias | `npm.cmd ci --no-audit --no-fund` | ✅ Exit 0 (`335` paquetes en 21 s) |
+| TypeScript | `npm.cmd run typecheck` (`tsc --noEmit`) | ✅ Exit 0, sin errores |
+| Linter | `npm.cmd run lint` (`eslint .`) | ✅ Exit 0, sin errores |
+| Build de producción | `npm.cmd run build` (`next build`, Next.js `15.5.29`) | ✅ Exit 0; compilado en 8.4 s; 15/15 páginas generadas incluyendo `/es/search`, `/en/search`, `/[locale]/games/[slug]` y `/manifest.webmanifest` |
+| Secretos en bundle cliente | `Select-String` sobre `.next/static/**/*.{js,mjs,css}` | ✅ 0 coincidencias de `SUPABASE_SERVICE_ROLE_KEY`, `TWITCH_CLIENT_SECRET`, `TWITCH_CLIENT_ID`, `STEAM_API_KEY`, `DEEPL_API_KEY` |
+| Paridad diccionarios i18n | Script Python sobre `messages/es.json` y `messages/en.json` | ✅ 99 claves en ambos, sin diferencias |
+| Secretos e imports en cliente | `Select-String` con `-LiteralPath` sobre los 30 archivos `src/**/*.{ts,tsx}` (4 componentes cliente) | ✅ Sin imports de servidor ni variables privadas en cliente, sin secretos literales |
+| E2E Supabase + IGDB + DeepL | Pruebas manuales / reales | ⏸️ **Pendiente:** sin `.env.local` ni credenciales reales |
+
+### Pendiente para autorizar el avance
+- Confirmar explícitamente si deseas iniciar la **Fase 3** (Biblioteca personal, sincronización Steam `/api/sync/steam`, importación asistida PSN/Xbox y diario de *playthroughs*/sesiones).
+- (Opcional) Configurar `.env.local` y aplicar `0001`–`0004` en un proyecto Supabase de pruebas para validar manualmente los flujos E2E de las Fases 1 y 2.
 
 ---
 

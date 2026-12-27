@@ -60,7 +60,8 @@ Gamenjoy/
 │   └── migrations/
 │       ├── 0001_initial_schema.sql      # Tablas, índices GIN/pg_trgm y políticas RLS
 │       ├── 0002_phase1_hardening.sql    # Constraints de perfil, vista pública y búsqueda por idioma
-│       └── 0003_storage_avatars.sql     # Bucket de avatares y políticas RLS en Storage
+│       ├── 0003_storage_avatars.sql     # Bucket de avatares y políticas RLS en Storage
+│       └── 0004_catalog_search_rpc.sql  # RPC parametrizada FTS + pg_trgm para búsqueda localizada
 ├── messages/
 │   ├── es.json                      # Diccionario UI en español
 │   └── en.json                      # Diccionario UI en inglés
